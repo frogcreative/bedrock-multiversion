@@ -1,0 +1,104 @@
+use crate::bytes::{Reader, Result, Writer};
+use crate::version::ClientVersion;
+use crate::{Action, ids};
+
+/// Translates a packet from an older client to Pumpkin.
+pub fn translate(version: ClientVersion, packet_id: i32, payload: &[u8]) -> Result<Action> {
+    match packet_id {
+        // Blob caching moves chunk palettes out of reach, so ask Pumpkin to send them inline.
+        ids::CLIENT_CACHE_STATUS => Ok(disable_cache(payload)),
+        // 2259 added a queue flag to parameterised messages.
+        ids::TEXT if version.predates(2259) => insert_text_queue_flag(payload),
+        _ => Ok(Action::Keep),
+    }
+}
+
+fn disable_cache(payload: &[u8]) -> Action {
+    if payload.first().is_some_and(|enabled| *enabled != 0) {
+        Action::Replace(vec![0])
+    } else {
+        Action::Keep
+    }
+}
+
+fn insert_text_queue_flag(payload: &[u8]) -> Result<Action> {
+    let mut r = Reader::new(payload);
+    r.bool()?;
+    let category = r.u8()?;
+    if category != 2 {
+        return Ok(Action::Keep);
+    }
+    r.u8()?;
+    r.string_bytes()?;
+    let params = r.var_u32()?;
+    for _ in 0..params {
+        r.string_bytes()?;
+    }
+    let insert_at = r.position();
+    let mut w = Writer::with_capacity(payload.len() + 1);
+    w.bytes(&payload[..insert_at]);
+    w.bool(false);
+    w.bytes(r.rest());
+    Ok(Action::Replace(w.into_vec()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_support_is_switched_off() {
+        assert_eq!(
+            translate(ClientVersion::V2225, ids::CLIENT_CACHE_STATUS, &[1]).unwrap(),
+            Action::Replace(vec![0])
+        );
+        assert_eq!(
+            translate(ClientVersion::V2225, ids::CLIENT_CACHE_STATUS, &[0]).unwrap(),
+            Action::Keep
+        );
+    }
+
+    #[test]
+    fn chat_text_is_untouched() {
+        let mut w = Writer::new();
+        w.bool(false);
+        w.u8(1);
+        w.u8(1);
+        w.string_bytes(b"name");
+        w.string_bytes(b"hello");
+        w.string_bytes(b"xuid");
+        w.string_bytes(b"");
+        w.bool(false);
+        assert_eq!(
+            translate(ClientVersion::V2225, ids::TEXT, w.as_slice()).unwrap(),
+            Action::Keep
+        );
+    }
+
+    #[test]
+    fn parameterised_text_gains_the_queue_flag() {
+        let mut head = Writer::new();
+        head.bool(true);
+        head.u8(2);
+        head.u8(2);
+        head.string_bytes(b"msg");
+        head.var_u32(1);
+        head.string_bytes(b"p");
+        let mut tail = Writer::new();
+        tail.string_bytes(b"xuid");
+        tail.string_bytes(b"");
+        tail.bool(false);
+
+        let mut input = Writer::new();
+        input.bytes(head.as_slice());
+        input.bytes(tail.as_slice());
+        let mut expected = Writer::new();
+        expected.bytes(head.as_slice());
+        expected.bool(false);
+        expected.bytes(tail.as_slice());
+        assert_eq!(
+            translate(ClientVersion::V2225, ids::TEXT, input.as_slice()).unwrap(),
+            Action::Replace(expected.into_vec())
+        );
+    }
+}

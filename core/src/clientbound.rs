@@ -1,0 +1,255 @@
+use std::collections::HashSet;
+
+use crate::bytes::{DecodeError, Reader, Result, Writer};
+use crate::version::ClientVersion;
+use crate::{Action, blocks::BlockRemap, chunk, ids, items};
+
+/// Tables for one client version, built once and shared by every connection on that version.
+pub struct Context {
+    pub version: ClientVersion,
+    pub blocks: BlockRemap,
+    pub items: items::ItemSet,
+}
+
+impl Context {
+    pub fn new(version: ClientVersion) -> Self {
+        Self {
+            version,
+            blocks: BlockRemap::embedded(version),
+            items: items::ItemSet::embedded(version),
+        }
+    }
+}
+
+/// What later packets need to know about earlier ones on the same connection.
+#[derive(Default)]
+pub struct ConnectionState {
+    pub removed_items: HashSet<i32>,
+}
+
+/// Translates a packet from Pumpkin to an older client.
+pub fn translate(
+    ctx: &Context,
+    state: &mut ConnectionState,
+    packet_id: i32,
+    payload: &[u8],
+) -> Result<Action> {
+    let version = ctx.version;
+
+    if let Some(introduced) = ids::introduced_in(packet_id) {
+        if version.predates(introduced) {
+            return Ok(Action::Drop);
+        }
+    }
+
+    match packet_id {
+        ids::PLAY_AUDIO_CONTENT => Ok(Action::Drop),
+        ids::NETWORK_SETTINGS => Ok(strip_sctp_profile(payload)),
+        ids::RESOURCE_PACK_STACK => Ok(editor_pack_flag(payload)),
+        ids::LEVEL_CHUNK => chunk::translate_level_chunk(
+            payload,
+            version.predates(2225),
+            &ctx.blocks,
+        ),
+        ids::UPDATE_BLOCK => remap_update_block(payload, &ctx.blocks),
+        ids::ADD_ACTOR if version.predates(2225) => Ok(strip_trailing_zero(payload)),
+        ids::MOVE_ACTOR_DELTA if version.predates(2193) => strip_move_tick(payload),
+        ids::ITEM_REGISTRY => {
+            let (out, removed) = items::filter_item_registry(payload, &ctx.items)?;
+            state.removed_items = removed;
+            Ok(Action::Replace(out))
+        }
+        ids::CREATIVE_CONTENT => {
+            let out = items::filter_creative_content(payload, &state.removed_items, &ctx.blocks)?;
+            Ok(Action::Replace(out))
+        }
+        _ => Ok(Action::Keep),
+    }
+}
+
+/// The SCTP recovery profile byte was appended in 2259.
+fn strip_sctp_profile(payload: &[u8]) -> Action {
+    if payload.len() == 11 {
+        Action::Replace(payload[..10].to_vec())
+    } else {
+        Action::Keep
+    }
+}
+
+/// 2259 turned the editor-packs flag into a bit set; older clients read a plain bool.
+fn editor_pack_flag(payload: &[u8]) -> Action {
+    match payload.last() {
+        Some(&last) if last > 1 => {
+            let mut out = payload.to_vec();
+            let end = out.len() - 1;
+            out[end] = 1;
+            Action::Replace(out)
+        }
+        _ => Action::Keep,
+    }
+}
+
+fn remap_update_block(payload: &[u8], blocks: &BlockRemap) -> Result<Action> {
+    let mut r = Reader::new(payload);
+    r.var_i32()?;
+    r.var_u32()?;
+    r.var_i32()?;
+    let id_start = r.position();
+    let id = r.var_u32()? as i32;
+    let mapped = blocks.map(id);
+    if mapped == id {
+        return Ok(Action::Keep);
+    }
+    let mut w = Writer::with_capacity(payload.len());
+    w.bytes(&payload[..id_start]);
+    w.var_u32(mapped as u32);
+    w.bytes(r.rest());
+    Ok(Action::Replace(w.into_vec()))
+}
+
+/// 2225 appended an optional passenger-of-block block to AddActor. Only the absent form is stripped.
+fn strip_trailing_zero(payload: &[u8]) -> Action {
+    match payload.split_last() {
+        Some((0, rest)) => Action::Replace(rest.to_vec()),
+        _ => Action::Keep,
+    }
+}
+
+/// 2193 appended the server tick to MoveActorDelta.
+fn strip_move_tick(payload: &[u8]) -> Result<Action> {
+    let mut r = Reader::new(payload);
+    r.var_u64()?;
+    for _ in 0..3 {
+        if r.bool()? {
+            r.skip(4)?;
+        }
+    }
+    for _ in 0..3 {
+        if r.bool()? {
+            r.skip(1)?;
+        }
+    }
+    r.skip(4)?;
+    let end = r.position();
+    r.var_u64()?;
+    if r.remaining() != 0 {
+        return Err(DecodeError::Invalid("unexpected data after move tick"));
+    }
+    Ok(Action::Replace(payload[..end].to_vec()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn context(version: ClientVersion) -> Context {
+        Context {
+            version,
+            blocks: BlockRemap::from_pairs(&[5, 0, 0, 0, 6, 0, 0, 0]),
+            items: items::ItemSet::from_lines("minecraft:apple\n"),
+        }
+    }
+
+    fn run(version: ClientVersion, id: i32, payload: &[u8]) -> Action {
+        let mut state = ConnectionState::default();
+        translate(&context(version), &mut state, id, payload).unwrap()
+    }
+
+    #[test]
+    fn network_settings_loses_the_sctp_byte() {
+        let payload = [0u8; 11];
+        assert_eq!(
+            run(ClientVersion::V2225, ids::NETWORK_SETTINGS, &payload),
+            Action::Replace(vec![0; 10])
+        );
+    }
+
+    #[test]
+    fn editor_pack_bit_set_collapses_to_bool() {
+        assert_eq!(
+            run(ClientVersion::V2225, ids::RESOURCE_PACK_STACK, &[9, 9, 2]),
+            Action::Replace(vec![9, 9, 1])
+        );
+        assert_eq!(run(ClientVersion::V2225, ids::RESOURCE_PACK_STACK, &[9, 0]), Action::Keep);
+    }
+
+    #[test]
+    fn packets_newer_than_the_client_are_dropped() {
+        assert_eq!(run(ClientVersion::V2225, 361, &[]), Action::Drop);
+        assert_eq!(run(ClientVersion::V2225, 355, &[]), Action::Keep);
+        assert_eq!(run(ClientVersion::V2193, 355, &[]), Action::Drop);
+        assert_eq!(run(ClientVersion::V2225, ids::PLAY_AUDIO_CONTENT, &[]), Action::Drop);
+    }
+
+    #[test]
+    fn update_block_is_remapped() {
+        let mut w = Writer::new();
+        w.var_i32(1);
+        w.var_u32(64);
+        w.var_i32(-1);
+        w.var_u32(5);
+        w.var_u32(3);
+        w.var_u32(0);
+        let mut expected = Writer::new();
+        expected.var_i32(1);
+        expected.var_u32(64);
+        expected.var_i32(-1);
+        expected.var_u32(6);
+        expected.var_u32(3);
+        expected.var_u32(0);
+        assert_eq!(
+            run(ClientVersion::V2225, ids::UPDATE_BLOCK, w.as_slice()),
+            Action::Replace(expected.into_vec())
+        );
+    }
+
+    #[test]
+    fn add_actor_optional_is_stripped_before_2225() {
+        assert_eq!(
+            run(ClientVersion::V2193, ids::ADD_ACTOR, &[1, 2, 0]),
+            Action::Replace(vec![1, 2])
+        );
+        assert_eq!(run(ClientVersion::V2225, ids::ADD_ACTOR, &[1, 2, 0]), Action::Keep);
+    }
+
+    #[test]
+    fn move_delta_tick_is_stripped_before_2193() {
+        let mut w = Writer::new();
+        w.var_u64(42);
+        w.bool(true);
+        w.bytes(&1.5f32.to_le_bytes());
+        w.bool(false);
+        w.bool(false);
+        w.bool(false);
+        w.bool(true);
+        w.u8(200);
+        w.bool(false);
+        w.bytes(&[1, 0, 0, 0]);
+        let body = w.as_slice().to_vec();
+        let mut with_tick = Writer::new();
+        with_tick.bytes(&body);
+        with_tick.var_u64(300);
+        assert_eq!(
+            run(ClientVersion::V2168, ids::MOVE_ACTOR_DELTA, with_tick.as_slice()),
+            Action::Replace(body)
+        );
+    }
+
+    #[test]
+    fn registry_then_creative_content_stay_consistent() {
+        let mut registry = Writer::new();
+        registry.var_u32(2);
+        for (name, id) in [("minecraft:apple", 1i16), ("minecraft:new_thing", 2)] {
+            registry.string_bytes(name.as_bytes());
+            registry.bytes(&id.to_le_bytes());
+            registry.bool(false);
+            registry.var_i32(2);
+            registry.bytes(&[10, 0, 0]);
+        }
+        let ctx = context(ClientVersion::V2225);
+        let mut state = ConnectionState::default();
+        translate(&ctx, &mut state, ids::ITEM_REGISTRY, registry.as_slice()).unwrap();
+        assert!(state.removed_items.contains(&2));
+        assert!(!state.removed_items.contains(&1));
+    }
+}

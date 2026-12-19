@@ -1,0 +1,18 @@
+[package]
+name = "bedrock-multiversion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lets older Bedrock clients join a Pumpkin server"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Also admits 26.40 to 26.52 clients. Their packet translation is not complete yet.
+experimental-older-versions = []
+
+[dependencies]
+bedrock-mv-core = { path = "../core" }
+pumpkin-plugin-api = { git = "https://github.com/Pumpkin-MC/Pumpkin", package = "pumpkin-plugin-api" }
+tracing = "0.1"

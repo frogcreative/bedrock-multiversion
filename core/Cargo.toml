@@ -1,0 +1,8 @@
+[package]
+name = "bedrock-mv-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Bedrock protocol translation for older clients, independent of the plugin SDK"
+
+[dependencies]
