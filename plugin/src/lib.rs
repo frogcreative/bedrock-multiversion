@@ -10,10 +10,7 @@ use pumpkin_plugin_api::{
 };
 use shared::Outcome;
 
-#[cfg(feature = "experimental-older-versions")]
 const ENABLED: &[ClientVersion] = &ClientVersion::ALL;
-#[cfg(not(feature = "experimental-older-versions"))]
-const ENABLED: &[ClientVersion] = &[ClientVersion::V2169, ClientVersion::V2193, ClientVersion::V2225];
 
 struct MultiVersion;
 
@@ -24,7 +21,7 @@ struct PlayReceived;
 struct Leave;
 
 fn enabled_version(protocol: u32) -> Option<ClientVersion> {
-    ClientVersion::from_protocol(protocol).filter(|version| ENABLED.contains(version))
+    ENABLED.iter().copied().find(|v| v.protocol() == protocol)
 }
 
 impl EventHandler<BedrockConnectionPacketSentEvent> for ConnectionSent {
@@ -165,14 +162,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn standard_protocols_and_experimental_admission() {
+    fn standard_build_admits_all_supported_protocols() {
+        assert_eq!(enabled_version(2168), Some(ClientVersion::V2168));
         assert_eq!(enabled_version(2169), Some(ClientVersion::V2169));
         assert_eq!(enabled_version(2193), Some(ClientVersion::V2193));
         assert_eq!(enabled_version(2225), Some(ClientVersion::V2225));
         assert_eq!(enabled_version(2259), None);
-        assert_eq!(
-            enabled_version(2168).is_some(),
-            cfg!(feature = "experimental-older-versions")
-        );
+        assert_eq!(enabled_version(2167), None);
     }
 }

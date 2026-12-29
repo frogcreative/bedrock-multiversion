@@ -9,7 +9,7 @@ packets in both directions.
 | 26.60 – 26.66 | 2225 | enabled by default |
 | 26.50 – 26.52 | 2193 | enabled by default |
 | 26.45 | 2169 | enabled by default |
-| 26.40 – 26.44 | 2168 | `experimental-older-versions`, incomplete |
+| 26.40 – 26.44 | 2168 | enabled by default |
 
 ## Translation for all default protocols
 
@@ -34,17 +34,18 @@ item tables. The plugin also handles these differences from protocol 2225.
 - Inventory, equipment, held items and dropped items use the client's block IDs. Items removed from
   the registry appear as empty stacks on the client. Server inventory data stays unchanged.
 
-## Bedrock 26.45 (protocol 2169)
+## Bedrock 26.40–26.45 (protocols 2168 and 2169)
 
-The standard build also accepts 26.45. It uses the 26.40 Geyser tables and the translations
-above, plus conversions for movement input, inventory transactions, stack requests and
-responses, actor movement ticks and boss bars. Only 26.40–26.44 require the experimental build.
+Bedrock 26.40–26.44 uses protocol 2168. Bedrock 26.45 uses 2169 with the same packet layouts.
+Both use the 26.40 Geyser block and item tables. They also get the translations above, plus
+conversions for movement input, inventory transactions, stack requests and responses, actor
+movement ticks and boss bars.
 
 ## Limitations
 
 CraftingData passes through unchanged, so recipes with unsupported items can still cause problems.
-Protocol 2225 uses the original inventory packets. Protocol 2168 remains experimental.
-Packet tests cover 2169 and 2193. Live sessions with Bedrock clients have yet to be verified.
+Protocol 2225 uses the original inventory packets. Packet tests cover 2168, 2169 and 2193.
+Live sessions with Bedrock clients have yet to be verified.
 
 ## Build
 
@@ -55,6 +56,9 @@ CI builds it: push to GitHub and download the `bedrock-multiversion` artifact. L
     cargo build --release --target wasm32-wasip3 -p bedrock-multiversion
 
 Put `target/wasm32-wasip3/release/bedrock_multiversion.wasm` in Pumpkin's `plugins/` folder.
+One WASM file covers every version listed above. Remove any previous experimental copy when
+upgrading. The Cargo feature `experimental-older-versions` is accepted for compatibility and
+has no effect.
 
 The plugin depends on `pumpkin-plugin-api` from Pumpkin's git `master`. Pin `rev = "..."` in
 `plugin/Cargo.toml` to the commit your server was built from if the API has moved.
