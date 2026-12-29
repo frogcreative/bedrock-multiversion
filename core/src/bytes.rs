@@ -79,6 +79,9 @@ impl<'a> Reader<'a> {
         let mut value = 0u32;
         for shift in (0..35).step_by(7) {
             let byte = self.u8()?;
+            if shift == 28 && byte > 0x0f {
+                return Err(DecodeError::VarIntTooLong);
+            }
             value |= u32::from(byte & 0x7f) << shift;
             if byte & 0x80 == 0 {
                 return Ok(value);
@@ -96,6 +99,9 @@ impl<'a> Reader<'a> {
         let mut value = 0u64;
         for shift in (0..70).step_by(7) {
             let byte = self.u8()?;
+            if shift == 63 && byte > 0x01 {
+                return Err(DecodeError::VarIntTooLong);
+            }
             value |= u64::from(byte & 0x7f) << shift;
             if byte & 0x80 == 0 {
                 return Ok(value);
@@ -223,6 +229,16 @@ mod tests {
         assert_eq!(r.var_i32().unwrap(), i32::MIN);
         assert_eq!(r.var_u64().unwrap(), u64::MAX);
         assert_eq!(r.remaining(), 0);
+    }
+
+    #[test]
+    fn rejects_overflow_in_the_final_varint_byte() {
+        let mut r = Reader::new(&[0x80, 0x80, 0x80, 0x80, 0x10]);
+        assert_eq!(r.var_u32(), Err(DecodeError::VarIntTooLong));
+
+        let mut bytes = [0x80; 10];
+        bytes[9] = 2;
+        assert_eq!(Reader::new(&bytes).var_u64(), Err(DecodeError::VarIntTooLong));
     }
 
     #[test]

@@ -8,6 +8,7 @@ pub mod ids;
 pub mod items;
 pub mod nbt;
 pub mod serverbound;
+mod text;
 pub mod version;
 
 pub use blocks::BlockRemap;

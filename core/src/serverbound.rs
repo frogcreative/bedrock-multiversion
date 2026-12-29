@@ -1,4 +1,4 @@
-use crate::bytes::{Reader, Result, Writer};
+use crate::bytes::{Result, Writer};
 use crate::version::ClientVersion;
 use crate::{Action, ids};
 
@@ -22,23 +22,13 @@ fn disable_cache(payload: &[u8]) -> Action {
 }
 
 fn insert_text_queue_flag(payload: &[u8]) -> Result<Action> {
-    let mut r = Reader::new(payload);
-    r.bool()?;
-    let category = r.u8()?;
-    if category != 2 {
+    let Some(insert_at) = crate::text::queue_flag_offset(payload)? else {
         return Ok(Action::Keep);
-    }
-    r.u8()?;
-    r.string_bytes()?;
-    let params = r.var_u32()?;
-    for _ in 0..params {
-        r.string_bytes()?;
-    }
-    let insert_at = r.position();
+    };
     let mut w = Writer::with_capacity(payload.len() + 1);
     w.bytes(&payload[..insert_at]);
     w.bool(false);
-    w.bytes(r.rest());
+    w.bytes(&payload[insert_at..]);
     Ok(Action::Replace(w.into_vec()))
 }
 

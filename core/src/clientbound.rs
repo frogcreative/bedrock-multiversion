@@ -43,6 +43,7 @@ pub fn translate(
     }
 
     match packet_id {
+        ids::TEXT if version.predates(2259) => strip_text_queue_flag(payload),
         ids::PLAY_AUDIO_CONTENT => Ok(Action::Drop),
         ids::NETWORK_SETTINGS => Ok(strip_sctp_profile(payload)),
         ids::RESOURCE_PACK_STACK => Ok(editor_pack_flag(payload)),
@@ -65,6 +66,17 @@ pub fn translate(
         }
         _ => Ok(Action::Keep),
     }
+}
+
+fn strip_text_queue_flag(payload: &[u8]) -> Result<Action> {
+    let Some(offset) = crate::text::queue_flag_offset(payload)? else {
+        return Ok(Action::Keep);
+    };
+    let (_, tail) = payload[offset..].split_first().ok_or(DecodeError::Eof)?;
+    let mut w = Writer::with_capacity(payload.len() - 1);
+    w.bytes(&payload[..offset]);
+    w.bytes(tail);
+    Ok(Action::Replace(w.into_vec()))
 }
 
 /// The SCTP recovery profile byte was appended in 2259.
@@ -153,6 +165,21 @@ mod tests {
     fn run(version: ClientVersion, id: i32, payload: &[u8]) -> Action {
         let mut state = ConnectionState::default();
         translate(&context(version), &mut state, id, payload).unwrap()
+    }
+
+    #[test]
+    fn parameterised_text_loses_only_the_queue_flag() {
+        // Translation with one parameter, XUID, platform id and filtered message.
+        let old = [1, 2, 2, 1, b'm', 1, 1, b'p', 1, b'x', 1, b'y', 1, 1, b'f'];
+        for queue in [0, 1] {
+            let mut current = old.to_vec();
+            current.insert(8, queue);
+            for version in ClientVersion::ALL {
+                assert_eq!(run(version, ids::TEXT, &current), Action::Replace(old.to_vec()));
+            }
+        }
+        let chat = [0, 1, 1, 1, b'n', 1, b'm', 0, 0, 0];
+        assert_eq!(run(ClientVersion::V2225, ids::TEXT, &chat), Action::Keep);
     }
 
     #[test]

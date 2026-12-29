@@ -77,6 +77,7 @@ pub fn filter_item_registry(payload: &[u8], known: &ItemSet) -> Result<(Vec<u8>,
     Ok((out.into_vec(), removed))
 }
 
+#[derive(Default)]
 struct ItemInstance<'a> {
     network_id: i32,
     count: u16,
@@ -123,7 +124,11 @@ pub fn filter_creative_content(
     for _ in 0..groups {
         w.u8(r.u8()?);
         w.string_bytes(r.string_bytes()?);
-        let icon = read_item(&mut r)?;
+        let mut icon = read_item(&mut r)?;
+        if removed.contains(&icon.network_id) {
+            // Keep group indices stable using Pumpkin's empty item descriptor.
+            icon = ItemInstance::default();
+        }
         write_item(&mut w, &icon, blocks);
     }
 
@@ -176,6 +181,24 @@ mod tests {
         registry_entry(&mut expected, "plugin:thing", 3);
         assert_eq!(out, expected.into_vec());
         assert_eq!(removed, HashSet::from([2]));
+    }
+
+    #[test]
+    fn removed_group_icon_becomes_empty_without_shifting_group_indices() {
+        let packet = [
+            2, // groups
+            1, 1, b'a', 22, 1, 0, 3, 18, 1, 99, // removed icon with user data
+            2, 1, b'b', 20, 1, 0, 0, 18, 0, // retained icon
+            1, 7, 20, 1, 0, 0, 18, 0, 1, // entry in second group
+        ];
+        let remap = BlockRemap::from_pairs(&[9, 0, 0, 0, 4, 0, 0, 0]);
+        let out = filter_creative_content(&packet, &HashSet::from([11]), &remap).unwrap();
+        assert_eq!(out, [
+            2,
+            1, 1, b'a', 0, 0, 0, 0, 0, 0,
+            2, 1, b'b', 20, 1, 0, 0, 8, 0,
+            1, 7, 20, 1, 0, 0, 8, 0, 1,
+        ]);
     }
 
     #[test]

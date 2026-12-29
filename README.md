@@ -13,9 +13,9 @@ packets in both directions.
 
 ## What is translated for 2225
 
-Clientbound: NetworkSettings, ResourcePackStack, LevelChunk (block palette remap), UpdateBlock
-(remap), ItemRegistry and CreativeContent (items the client lacks are removed, block ids remapped),
-and packets newer than the client are dropped.
+Clientbound: Text, NetworkSettings, ResourcePackStack, LevelChunk (block palette remap), UpdateBlock
+(remap), ItemRegistry and CreativeContent (items the client lacks are removed, missing group icons cleared,
+block ids remapped), and packets newer than the client are dropped.
 Serverbound: ClientCacheStatus (caching is switched off so chunks arrive inline), Text.
 
 Block ids the old version lacks are replaced with the closest block of the same family, or stone.
@@ -34,7 +34,7 @@ items the old client lacks can still break it. Nothing here has been run against
 CI builds it: push to GitHub and download the `bedrock-multiversion` artifact. Locally:
 
     rustup target add wasm32-wasip3
-    cargo test -p bedrock-mv-core
+    cargo test --workspace
     cargo build --release --target wasm32-wasip3 -p bedrock-multiversion
 
 Put `target/wasm32-wasip3/release/bedrock_multiversion.wasm` in Pumpkin's `plugins/` folder.
