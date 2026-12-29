@@ -8,10 +8,10 @@ packets in both directions.
 |---|---|---|
 | 26.60 – 26.66 | 2225 | enabled by default |
 | 26.50 – 26.52 | 2193 | enabled by default |
-| 26.45 | 2169 | `experimental-older-versions`, incomplete |
+| 26.45 | 2169 | enabled by default |
 | 26.40 – 26.44 | 2168 | `experimental-older-versions`, incomplete |
 
-## Translation for both default protocols
+## Translation for all default protocols
 
 Clientbound: Text, Transfer, NetworkSettings, ResourcePackStack, LevelChunk (block palette remap), UpdateBlock
 (remap), ItemRegistry and CreativeContent (items the client lacks are removed, missing group icons cleared,
@@ -19,7 +19,8 @@ block ids remapped), and packets newer than the client are dropped.
 Serverbound: ClientCacheStatus (caching is switched off so chunks arrive inline), Text.
 
 Block ids the old version lacks are replaced with the closest block of the same family, or stone.
-The tables come from Geyser's palettes for each version.
+The tables come from [GeyserMC/Geyser](https://github.com/GeyserMC/Geyser), which also
+inspired the plugin's translation approach. See [third-party credits](THIRD_PARTY.md).
 
 ## Bedrock 26.50–26.52 (protocol 2193)
 
@@ -33,12 +34,17 @@ item tables. The plugin also handles these differences from protocol 2225.
 - Inventory, equipment, held items and dropped items use the client's block IDs. Items removed from
   the registry appear as empty stacks on the client. Server inventory data stays unchanged.
 
+## Bedrock 26.45 (protocol 2169)
+
+The standard build also accepts 26.45. It uses the 26.40 Geyser tables and the translations
+above, plus conversions for movement input, inventory transactions, stack requests and
+responses, actor movement ticks and boss bars. Only 26.40–26.44 require the experimental build.
+
 ## Limitations
 
 CraftingData passes through unchanged, so recipes with unsupported items can still cause problems.
-Protocol 2225 uses the original inventory packets. The experimental 26.40–26.45 versions still need
-additional translation for inventory transactions, stack responses, player input and boss events.
-Packet tests cover protocol 2193, but a live session with a Bedrock client has yet to be verified.
+Protocol 2225 uses the original inventory packets. Protocol 2168 remains experimental.
+Packet tests cover 2169 and 2193. Live sessions with Bedrock clients have yet to be verified.
 
 ## Build
 

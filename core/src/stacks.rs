@@ -45,7 +45,14 @@ pub fn rewrite(
     Ok(())
 }
 
-fn container_name(r: &mut Reader<'_>) -> Result<()> {
+pub(super) fn copy_stack(r: &mut Reader<'_>, w: &mut Writer) -> Result<()> {
+    let start = r.rest();
+    read(r)?;
+    w.bytes(&start[..start.len() - r.remaining()]);
+    Ok(())
+}
+
+pub(super) fn container_name(r: &mut Reader<'_>) -> Result<()> {
     r.u8()?;
     if r.bool()? {
         r.skip(4)?; // dynamic ID

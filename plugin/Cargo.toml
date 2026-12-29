@@ -9,7 +9,7 @@ description = "Lets older Bedrock clients join a Pumpkin server"
 crate-type = ["cdylib"]
 
 [features]
-# Also admits 26.40 to 26.45 clients. Their packet translation is not complete yet.
+# Also admits 26.40 to 26.44 clients. Their packet translation is not complete yet.
 experimental-older-versions = []
 
 [dependencies]

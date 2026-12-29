@@ -29,9 +29,10 @@ jobs:
           --target-dir target-experimental
       - run: |
           mkdir -p dist
+          cp LICENSE THIRD_PARTY.md dist/
           cp target/wasm32-wasip3/release/bedrock_multiversion.wasm dist/bedrock_multiversion.wasm
           cp target-experimental/wasm32-wasip3/release/bedrock_multiversion.wasm dist/bedrock_multiversion-experimental.wasm
       - uses: actions/upload-artifact@v4
         with:
           name: bedrock-multiversion
-          path: dist/*.wasm
+          path: dist/

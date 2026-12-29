@@ -7,6 +7,7 @@ pub mod chunk;
 pub mod clientbound;
 pub mod ids;
 pub mod items;
+mod legacy;
 pub mod nbt;
 mod players;
 pub mod serverbound;

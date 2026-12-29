@@ -59,10 +59,12 @@ pub fn translate(
         ids::PLAYER_LIST if version.predates(2225) => crate::players::player_list(payload),
         ids::ANIMATE if version.predates(2225) => crate::animate::to_client(payload),
         ids::INVENTORY_CONTENT | ids::INVENTORY_SLOT | ids::MOB_EQUIPMENT
-        | ids::MOB_ARMOR_EQUIPMENT | ids::ADD_ITEM_ACTOR if version == ClientVersion::V2193 => {
+        | ids::MOB_ARMOR_EQUIPMENT | ids::ADD_ITEM_ACTOR if version.predates(2225) => {
             crate::stacks::inventory(packet_id, payload, state, &ctx.blocks)
         }
         ids::TRANSFER => strip_transfer_ui(payload),
+        ids::BOSS_EVENT if version.predates(2193) => crate::legacy::boss_event(payload),
+        ids::ITEM_STACK_RESPONSE if version.predates(2193) => crate::legacy::stack_response(payload),
         ids::MOVE_ACTOR_DELTA if version.predates(2193) => strip_move_tick(payload),
         ids::ITEM_REGISTRY => {
             let (out, removed) = items::filter_item_registry(payload, &ctx.items)?;

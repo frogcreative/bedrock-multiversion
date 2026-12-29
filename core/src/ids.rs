@@ -20,7 +20,10 @@ pub const TRANSFER: i32 = 85;
 pub const MOVE_ACTOR_DELTA: i32 = 111;
 pub const CLIENT_CACHE_STATUS: i32 = 129;
 pub const NETWORK_SETTINGS: i32 = 143;
+pub const PLAYER_AUTH_INPUT: i32 = 144;
 pub const CREATIVE_CONTENT: i32 = 145;
+pub const ITEM_STACK_REQUEST: i32 = 147;
+pub const ITEM_STACK_RESPONSE: i32 = 148;
 pub const ITEM_REGISTRY: i32 = 162;
 pub const PLAY_AUDIO_CONTENT: i32 = 359;
 

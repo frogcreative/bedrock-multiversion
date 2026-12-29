@@ -13,7 +13,7 @@ use shared::Outcome;
 #[cfg(feature = "experimental-older-versions")]
 const ENABLED: &[ClientVersion] = &ClientVersion::ALL;
 #[cfg(not(feature = "experimental-older-versions"))]
-const ENABLED: &[ClientVersion] = &[ClientVersion::V2193, ClientVersion::V2225];
+const ENABLED: &[ClientVersion] = &[ClientVersion::V2169, ClientVersion::V2193, ClientVersion::V2225];
 
 struct MultiVersion;
 
@@ -165,15 +165,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn admission_includes_26_50_through_26_52_without_experimental_feature() {
+    fn standard_protocols_and_experimental_admission() {
+        assert_eq!(enabled_version(2169), Some(ClientVersion::V2169));
         assert_eq!(enabled_version(2193), Some(ClientVersion::V2193));
         assert_eq!(enabled_version(2225), Some(ClientVersion::V2225));
         assert_eq!(enabled_version(2259), None);
-        for protocol in [2168, 2169] {
-            assert_eq!(
-                enabled_version(protocol).is_some(),
-                cfg!(feature = "experimental-older-versions")
-            );
-        }
+        assert_eq!(
+            enabled_version(2168).is_some(),
+            cfg!(feature = "experimental-older-versions")
+        );
     }
 }

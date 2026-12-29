@@ -8,6 +8,9 @@ pub fn translate(version: ClientVersion, packet_id: i32, payload: &[u8]) -> Resu
         // Blob caching moves chunk palettes out of reach, so ask Pumpkin to send them inline.
         ids::CLIENT_CACHE_STATUS => Ok(disable_cache(payload)),
         ids::ANIMATE if version.predates(2225) => crate::animate::to_server(payload),
+        ids::PLAYER_AUTH_INPUT if version.predates(2193) => crate::legacy::player_input(payload),
+        ids::ITEM_STACK_REQUEST if version.predates(2193) => crate::legacy::stack_requests(payload),
+        ids::INVENTORY_TRANSACTION if version.predates(2193) => crate::legacy::transaction(payload),
         ids::INVENTORY_TRANSACTION if version == ClientVersion::V2193 => {
             crate::stacks::transaction(payload)
         }
