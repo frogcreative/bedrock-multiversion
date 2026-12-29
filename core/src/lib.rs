@@ -1,5 +1,6 @@
 //! Packet translation between the protocol Pumpkin speaks and older Bedrock client protocols.
 
+mod animate;
 pub mod blocks;
 pub mod bytes;
 pub mod chunk;
@@ -7,7 +8,9 @@ pub mod clientbound;
 pub mod ids;
 pub mod items;
 pub mod nbt;
+mod players;
 pub mod serverbound;
+mod stacks;
 mod text;
 pub mod version;
 

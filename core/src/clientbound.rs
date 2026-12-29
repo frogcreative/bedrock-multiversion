@@ -36,10 +36,8 @@ pub fn translate(
 ) -> Result<Action> {
     let version = ctx.version;
 
-    if let Some(introduced) = ids::introduced_in(packet_id) {
-        if version.predates(introduced) {
-            return Ok(Action::Drop);
-        }
+    if ids::introduced_in(packet_id).is_some_and(|protocol| version.predates(protocol)) {
+        return Ok(Action::Drop);
     }
 
     match packet_id {
@@ -53,7 +51,18 @@ pub fn translate(
             &ctx.blocks,
         ),
         ids::UPDATE_BLOCK => remap_update_block(payload, &ctx.blocks),
-        ids::ADD_ACTOR if version.predates(2225) => Ok(strip_trailing_zero(payload)),
+        ids::START_GAME if version.predates(2225) => crate::players::start_game(payload),
+        ids::ADD_PLAYER if version.predates(2225) => {
+            crate::players::add_player(payload, state, &ctx.blocks)
+        }
+        ids::ADD_ACTOR if version.predates(2225) => crate::players::add_actor(payload),
+        ids::PLAYER_LIST if version.predates(2225) => crate::players::player_list(payload),
+        ids::ANIMATE if version.predates(2225) => crate::animate::to_client(payload),
+        ids::INVENTORY_CONTENT | ids::INVENTORY_SLOT | ids::MOB_EQUIPMENT
+        | ids::MOB_ARMOR_EQUIPMENT | ids::ADD_ITEM_ACTOR if version == ClientVersion::V2193 => {
+            crate::stacks::inventory(packet_id, payload, state, &ctx.blocks)
+        }
+        ids::TRANSFER => strip_transfer_ui(payload),
         ids::MOVE_ACTOR_DELTA if version.predates(2193) => strip_move_tick(payload),
         ids::ITEM_REGISTRY => {
             let (out, removed) = items::filter_item_registry(payload, &ctx.items)?;
@@ -119,11 +128,16 @@ fn remap_update_block(payload: &[u8], blocks: &BlockRemap) -> Result<Action> {
     Ok(Action::Replace(w.into_vec()))
 }
 
-/// 2225 appended an optional passenger-of-block block to AddActor. Only the absent form is stripped.
-fn strip_trailing_zero(payload: &[u8]) -> Action {
-    match payload.split_last() {
-        Some((0, rest)) => Action::Replace(rest.to_vec()),
-        _ => Action::Keep,
+/// Pumpkin writes two absent options after the reload flag. Only the first
+/// (gathering information) exists on clients older than 2259.
+fn strip_transfer_ui(payload: &[u8]) -> Result<Action> {
+    let mut r = Reader::new(payload);
+    r.string_bytes()?;
+    r.skip(3)?; // port and reload flag
+    if r.rest() == [0, 0] {
+        Ok(Action::Replace(payload[..payload.len() - 1].to_vec()))
+    } else {
+        Ok(Action::Keep)
     }
 }
 
@@ -232,11 +246,12 @@ mod tests {
 
     #[test]
     fn add_actor_optional_is_stripped_before_2225() {
-        assert_eq!(
-            run(ClientVersion::V2193, ids::ADD_ACTOR, &[1, 2, 0]),
-            Action::Replace(vec![1, 2])
-        );
-        assert_eq!(run(ClientVersion::V2225, ids::ADD_ACTOR, &[1, 2, 0]), Action::Keep);
+        let mut actor = vec![1, 2, 0]; // unique ID, runtime ID, empty type
+        actor.extend([0; 40 + 5]); // vectors, attributes, metadata, properties, links
+        let mut current = actor.clone();
+        current.push(0);
+        assert_eq!(run(ClientVersion::V2193, ids::ADD_ACTOR, &current), Action::Replace(actor));
+        assert_eq!(run(ClientVersion::V2225, ids::ADD_ACTOR, &current), Action::Keep);
     }
 
     #[test]

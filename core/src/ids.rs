@@ -2,10 +2,21 @@
 
 pub const RESOURCE_PACK_STACK: i32 = 7;
 pub const TEXT: i32 = 9;
+pub const START_GAME: i32 = 11;
+pub const ADD_PLAYER: i32 = 12;
 pub const ADD_ACTOR: i32 = 13;
+pub const ADD_ITEM_ACTOR: i32 = 15;
 pub const UPDATE_BLOCK: i32 = 21;
+pub const INVENTORY_TRANSACTION: i32 = 30;
+pub const MOB_EQUIPMENT: i32 = 31;
+pub const MOB_ARMOR_EQUIPMENT: i32 = 32;
+pub const ANIMATE: i32 = 44;
+pub const INVENTORY_CONTENT: i32 = 49;
+pub const INVENTORY_SLOT: i32 = 50;
 pub const LEVEL_CHUNK: i32 = 58;
+pub const PLAYER_LIST: i32 = 63;
 pub const BOSS_EVENT: i32 = 74;
+pub const TRANSFER: i32 = 85;
 pub const MOVE_ACTOR_DELTA: i32 = 111;
 pub const CLIENT_CACHE_STATUS: i32 = 129;
 pub const NETWORK_SETTINGS: i32 = 143;

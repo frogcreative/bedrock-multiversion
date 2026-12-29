@@ -7,7 +7,10 @@ pub fn translate(version: ClientVersion, packet_id: i32, payload: &[u8]) -> Resu
     match packet_id {
         // Blob caching moves chunk palettes out of reach, so ask Pumpkin to send them inline.
         ids::CLIENT_CACHE_STATUS => Ok(disable_cache(payload)),
-        // 2259 added a queue flag to parameterised messages.
+        ids::ANIMATE if version.predates(2225) => crate::animate::to_server(payload),
+        ids::INVENTORY_TRANSACTION if version == ClientVersion::V2193 => {
+            crate::stacks::transaction(payload)
+        }
         ids::TEXT if version.predates(2259) => insert_text_queue_flag(payload),
         _ => Ok(Action::Keep),
     }

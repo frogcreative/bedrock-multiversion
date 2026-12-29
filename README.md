@@ -7,13 +7,13 @@ packets in both directions.
 | Client | Protocol | Status |
 |---|---|---|
 | 26.60 – 26.66 | 2225 | enabled by default |
-| 26.50 – 26.52 | 2193 | `experimental-older-versions`, incomplete |
+| 26.50 – 26.52 | 2193 | enabled by default |
 | 26.45 | 2169 | `experimental-older-versions`, incomplete |
 | 26.40 – 26.44 | 2168 | `experimental-older-versions`, incomplete |
 
-## What is translated for 2225
+## Translation for both default protocols
 
-Clientbound: Text, NetworkSettings, ResourcePackStack, LevelChunk (block palette remap), UpdateBlock
+Clientbound: Text, Transfer, NetworkSettings, ResourcePackStack, LevelChunk (block palette remap), UpdateBlock
 (remap), ItemRegistry and CreativeContent (items the client lacks are removed, missing group icons cleared,
 block ids remapped), and packets newer than the client are dropped.
 Serverbound: ClientCacheStatus (caching is switched off so chunks arrive inline), Text.
@@ -21,13 +21,24 @@ Serverbound: ClientCacheStatus (caching is switched off so chunks arrive inline)
 Block ids the old version lacks are replaced with the closest block of the same family, or stone.
 The tables come from Geyser's palettes for each version.
 
-## Not done yet
+## Bedrock 26.50–26.52 (protocol 2193)
 
-Older clients need more than the 2225 set. Missing, in order of importance:
-StartGame (the editor migration byte 2225 added), AddPlayer, PlayerList, ItemStackResponse,
-InventoryTransaction and PlayerAuthInput (2193), BossEvent (2193), and block ids inside inventory and crafting packets.
-CraftingData and inventory packets are passed through unchanged for every version, so recipes or
-items the old client lacks can still break it. Nothing here has been run against a real client.
+Install the standard WASM build for all three patch versions. They share the 26.50 block and
+item tables. The plugin also handles these differences from protocol 2225.
+
+- StartGame and LevelChunk omit the editor migration byte and the biome update flag.
+- PlayerList stores the PlayFab ID inside each skin. AddPlayer and AddActor omit block passenger data.
+- Animate is translated in both directions. Entity interactions and item releases from older clients
+  use the main hand when Pumpkin requires a hand field.
+- Inventory, equipment, held items and dropped items use the client's block IDs. Items removed from
+  the registry appear as empty stacks on the client. Server inventory data stays unchanged.
+
+## Limitations
+
+CraftingData passes through unchanged, so recipes with unsupported items can still cause problems.
+Protocol 2225 uses the original inventory packets. The experimental 26.40–26.45 versions still need
+additional translation for inventory transactions, stack responses, player input and boss events.
+Packet tests cover protocol 2193, but a live session with a Bedrock client has yet to be verified.
 
 ## Build
 
