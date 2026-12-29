@@ -69,12 +69,16 @@ class Nbt:
         raise ValueError(f"unknown tag {tag}")
 
 
-def load_palette(src, key):
-    raw = gzip.decompress((src / f"block_palette.{key}.nbt").read_bytes())
+def load_nbt(path):
+    raw = gzip.decompress(path.read_bytes())
     reader = Nbt(raw)
     tag = reader.take(">b")
     reader.string()
-    return reader.payload(tag)["blocks"]
+    return reader.payload(tag)
+
+
+def load_palette(src, key):
+    return load_nbt(src / f"block_palette.{key}.nbt")["blocks"]
 
 
 def state_key(block):
@@ -120,8 +124,14 @@ def main():
     src, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     server_blocks = load_palette(src, SERVER)
+    definitions = set(load_nbt(src / f"data_driven_blocks.{SERVER}.nbt"))
     for key in CLIENTS:
         client_blocks = load_palette(src, key)
+        # Only exclude server definitions absent from this client's palette.
+        excluded = definitions - {block["name"] for block in client_blocks}
+        (out / f"excluded_blocks.{key}.txt").write_text(
+            "".join(name + "\n" for name in sorted(excluded))
+        )
         pairs = build_remap(server_blocks, client_blocks)
         blob = b"".join(struct.pack("<ii", a, b) for a, b in sorted(pairs.items()))
         (out / f"block_remap.{key}.bin").write_bytes(blob)

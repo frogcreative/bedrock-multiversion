@@ -1,4 +1,4 @@
-//! Packet ids in the numbering shared by every supported protocol.
+//! Bedrock packet IDs and provisional IDs used by the pinned Pumpkin host.
 
 pub const RESOURCE_PACK_STACK: i32 = 7;
 pub const TEXT: i32 = 9;
@@ -13,10 +13,12 @@ pub const MOB_ARMOR_EQUIPMENT: i32 = 32;
 pub const ANIMATE: i32 = 44;
 pub const INVENTORY_CONTENT: i32 = 49;
 pub const INVENTORY_SLOT: i32 = 50;
+pub const CRAFTING_DATA: i32 = 52;
 pub const LEVEL_CHUNK: i32 = 58;
 pub const PLAYER_LIST: i32 = 63;
 pub const BOSS_EVENT: i32 = 74;
 pub const TRANSFER: i32 = 85;
+pub const SET_SCORE: i32 = 108;
 pub const MOVE_ACTOR_DELTA: i32 = 111;
 pub const CLIENT_CACHE_STATUS: i32 = 129;
 pub const NETWORK_SETTINGS: i32 = 143;
@@ -25,6 +27,14 @@ pub const CREATIVE_CONTENT: i32 = 145;
 pub const ITEM_STACK_REQUEST: i32 = 147;
 pub const ITEM_STACK_RESPONSE: i32 = 148;
 pub const ITEM_REGISTRY: i32 = 162;
+// The pinned Pumpkin revision still uses provisional IDs for these packets.
+pub const PUMPKIN_PLAY_AUDIO: i32 = 331;
+pub const PUMPKIN_SELECT_RECIPE: i32 = 332;
+pub const PUMPKIN_SYNC_RECIPE: i32 = 333;
+pub const PUMPKIN_PASSENGER: i32 = 335;
+pub const SELECT_RECIPE: i32 = 354;
+pub const SYNC_RECIPE: i32 = 355;
+pub const SET_PASSENGER: i32 = 357;
 pub const PLAY_AUDIO_CONTENT: i32 = 359;
 
 /// Protocol that first defined the packet, for ids that older clients do not know.

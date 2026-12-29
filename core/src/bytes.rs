@@ -121,7 +121,8 @@ impl<'a> Reader<'a> {
     }
 
     pub fn string(&mut self) -> Result<&'a str> {
-        std::str::from_utf8(self.string_bytes()?).map_err(|_| DecodeError::Invalid("string is not utf-8"))
+        std::str::from_utf8(self.string_bytes()?)
+            .map_err(|_| DecodeError::Invalid("string is not utf-8"))
     }
 }
 
@@ -151,6 +152,10 @@ impl Writer {
 
     pub fn as_slice(&self) -> &[u8] {
         &self.buf
+    }
+
+    pub(crate) fn truncate(&mut self, len: usize) {
+        self.buf.truncate(len);
     }
 
     pub fn into_vec(self) -> Vec<u8> {
@@ -238,7 +243,10 @@ mod tests {
 
         let mut bytes = [0x80; 10];
         bytes[9] = 2;
-        assert_eq!(Reader::new(&bytes).var_u64(), Err(DecodeError::VarIntTooLong));
+        assert_eq!(
+            Reader::new(&bytes).var_u64(),
+            Err(DecodeError::VarIntTooLong)
+        );
     }
 
     #[test]

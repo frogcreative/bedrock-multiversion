@@ -14,5 +14,5 @@ experimental-older-versions = []
 
 [dependencies]
 bedrock-mv-core = { path = "../core" }
-pumpkin-plugin-api = { git = "https://github.com/Pumpkin-MC/Pumpkin", package = "pumpkin-plugin-api" }
+pumpkin-plugin-api = { git = "https://github.com/Pumpkin-MC/Pumpkin", rev = "cfe644483a030140832c6e6812d5942319f71b3d", package = "pumpkin-plugin-api" }
 tracing = "0.1"

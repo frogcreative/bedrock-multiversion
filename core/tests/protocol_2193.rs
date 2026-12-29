@@ -42,7 +42,12 @@ fn start_game_preserves_variable_width_fields_and_world_data() {
     w.bytes(&[1, 0, 1, 0]);
     let offset = w.len();
     w.var_i32(-1);
-    w.bytes(&[0, 0, 0, 4, 5, 6]);
+    w.bytes(&[0; 3 + 11 + 4 + 1]); // education, weather, multiplayer, rules
+    w.bytes(&[0; 4 + 18]); // experiments, permissions and locks
+    w.string_bytes(b"1.26.70");
+    w.bytes(&[0; 9 + 2 + 5 + 3 + 12]); // world settings to enchantment seed
+    w.var_u32(0);
+    w.bytes(&[4, 5, 6]);
     let mut current = w.as_slice().to_vec();
     current.insert(offset, 2);
     check(ids::START_GAME, &current, w.as_slice());
@@ -134,8 +139,37 @@ fn add_player_preserves_metadata_links_device_and_platform() {
     passenger.extend([1; 45]);
     for optional in [vec![0], passenger] {
         let current = [&prefix[..], &stack(5), &fields, &optional, &device].concat();
-        check(ids::ADD_PLAYER, &current, &expected);
+        assert_eq!(
+            outgoing(OLD, ids::ADD_PLAYER, &current),
+            Ok(Action::Replace(expected.clone()))
+        );
+        let keep = if optional[0] == 0 {
+            1
+        } else {
+            optional.len() - 24
+        };
+        let modern = [
+            &prefix[..],
+            &stack(200),
+            &fields,
+            &optional[..keep],
+            &device,
+        ]
+        .concat();
+        assert_eq!(
+            outgoing(NEW, ids::ADD_PLAYER, &current),
+            Ok(Action::Replace(modern))
+        );
         assert!(outgoing(OLD, ids::ADD_PLAYER, &current[..current.len() - 1]).is_err());
+    }
+}
+
+fn check_stack(id: i32, current: &[u8], expected: &[u8]) {
+    for version in ClientVersion::ALL {
+        assert_eq!(
+            outgoing(version, id, current),
+            Ok(Action::Replace(expected.to_vec()))
+        );
     }
 }
 
@@ -143,12 +177,12 @@ fn add_player_preserves_metadata_links_device_and_platform() {
 fn inventory_preserves_slots_stack_ids_and_dynamic_containers() {
     let container = [3, 1, 9, 0, 0, 0];
     let removed = [249, 255, 1, 0, 0, 0, 5, 0];
-    check(
+    check_stack(
         ids::INVENTORY_CONTENT,
         &[&[4, 2][..], &stack(5), &removed, &container, &stack(5)].concat(),
         &[&[4, 2][..], &stack(200), &[0; 8], &container, &stack(200)].concat(),
     );
-    check(
+    check_stack(
         ids::INVENTORY_SLOT,
         &[&[4, 7, 1][..], &container, &[1], &removed, &stack(5)].concat(),
         &[&[4, 7, 1][..], &container, &[1], &[0; 8], &stack(200)].concat(),
@@ -167,7 +201,7 @@ fn equipment_and_dropped_item_keep_their_packet_suffixes() {
         (ids::MOB_ARMOR_EQUIPMENT, vec![3], vec![0; 32]),
         (ids::ADD_ITEM_ACTOR, vec![4, 3], vec![0; 26]),
     ] {
-        check(
+        check_stack(
             id,
             &[&prefix[..], &stack(5), &tail].concat(),
             &[&prefix[..], &stack(200), &tail].concat(),

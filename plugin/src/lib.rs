@@ -1,14 +1,51 @@
 mod shared;
 
-use bedrock_mv_core::ClientVersion;
+use bedrock_mv_core::{Action, ClientVersion};
 use pumpkin_plugin_api::{
-    Context, EventPriority, Plugin, PluginMetadata, Result, Server, register_plugin,
+    Context, EventPriority, Plugin, PluginMetadata, Result, Server,
     events::{
         BedrockConnectionPacketReceivedEvent, BedrockConnectionPacketSentEvent, EventHandler,
         EventRef, PacketReceivedEvent, PacketSentEvent, PlayerLeaveEvent,
     },
+    register_plugin,
 };
-use shared::Outcome;
+
+macro_rules! read_event {
+    ($event:expr) => {
+        match $event.get() {
+            Ok(data) => data,
+            Err(error) => {
+                tracing::warn!("could not read packet or leave event: {error:?}");
+                return;
+            }
+        }
+    };
+}
+
+// The four SDK event types have the same packet fields but no common trait.
+macro_rules! apply_packet {
+    ($event:ident, $data:ident, $pending:expr) => {
+        if !$data.cancelled {
+            $pending.apply(|action| {
+                match action {
+                    Action::Keep => return true,
+                    Action::Replace(payload) => $data.raw_payload = payload,
+                    Action::Redirect(id, payload) => {
+                        $data.packet_id = id;
+                        $data.raw_payload = payload;
+                    }
+                    Action::Drop => $data.cancelled = true,
+                }
+                let id = $data.packet_id;
+                if let Err(error) = $event.set($data) {
+                    tracing::warn!("could not apply packet {id}: {error:?}");
+                    return false;
+                }
+                true
+            });
+        }
+    };
+}
 
 const ENABLED: &[ClientVersion] = &ClientVersion::ALL;
 
@@ -26,19 +63,20 @@ fn enabled_version(protocol: u32) -> Option<ClientVersion> {
 
 impl EventHandler<BedrockConnectionPacketSentEvent> for ConnectionSent {
     async fn handle(&self, _server: Server, event: EventRef<'_, BedrockConnectionPacketSentEvent>) {
-        let Ok(mut data) = event.get() else { return };
-        let Some(version) = enabled_version(data.protocol_version) else { return };
-        match shared::outgoing(data.connection_id, version, data.packet_id, &data.raw_payload) {
-            Outcome::Keep => {}
-            Outcome::Replace(payload) => {
-                data.raw_payload = payload;
-                let _ = event.set(data);
-            }
-            Outcome::Drop => {
-                data.cancelled = true;
-                let _ = event.set(data);
-            }
-        }
+        let mut data = read_event!(event);
+        let Some(version) = enabled_version(data.protocol_version) else {
+            return;
+        };
+        apply_packet!(
+            event,
+            data,
+            shared::outgoing(
+                data.connection_id,
+                version,
+                data.packet_id,
+                &data.raw_payload
+            )
+        );
     }
 }
 
@@ -48,64 +86,56 @@ impl EventHandler<BedrockConnectionPacketReceivedEvent> for ConnectionReceived {
         _server: Server,
         event: EventRef<'_, BedrockConnectionPacketReceivedEvent>,
     ) {
-        let Ok(mut data) = event.get() else { return };
-        let Some(version) = enabled_version(data.protocol_version) else { return };
-        match shared::incoming(version, data.packet_id, &data.raw_payload) {
-            Outcome::Keep => {}
-            Outcome::Replace(payload) => {
-                data.raw_payload = payload;
-                let _ = event.set(data);
-            }
-            Outcome::Drop => {
-                data.cancelled = true;
-                let _ = event.set(data);
-            }
-        }
+        let mut data = read_event!(event);
+        let Some(version) = enabled_version(data.protocol_version) else {
+            return;
+        };
+        apply_packet!(
+            event,
+            data,
+            shared::incoming(version, data.packet_id, &data.raw_payload)
+        );
     }
 }
 
 impl EventHandler<PacketSentEvent> for PlaySent {
     async fn handle(&self, _server: Server, event: EventRef<'_, PacketSentEvent>) {
-        let Ok(mut data) = event.get() else { return };
-        let Some(bedrock) = data.player.as_bedrock() else { return };
-        let Some(version) = enabled_version(bedrock.get_protocol_version()) else { return };
+        let mut data = read_event!(event);
+        let Some(bedrock) = data.player.as_bedrock() else {
+            return;
+        };
+        let Some(version) = enabled_version(bedrock.get_protocol_version()) else {
+            return;
+        };
         let connection = bedrock.get_connection_id();
-        match shared::outgoing(connection, version, data.packet_id, &data.raw_payload) {
-            Outcome::Keep => {}
-            Outcome::Replace(payload) => {
-                data.raw_payload = payload;
-                let _ = event.set(data);
-            }
-            Outcome::Drop => {
-                data.cancelled = true;
-                let _ = event.set(data);
-            }
-        }
+        apply_packet!(
+            event,
+            data,
+            shared::outgoing(connection, version, data.packet_id, &data.raw_payload)
+        );
     }
 }
 
 impl EventHandler<PacketReceivedEvent> for PlayReceived {
     async fn handle(&self, _server: Server, event: EventRef<'_, PacketReceivedEvent>) {
-        let Ok(mut data) = event.get() else { return };
-        let Some(bedrock) = data.player.as_bedrock() else { return };
-        let Some(version) = enabled_version(bedrock.get_protocol_version()) else { return };
-        match shared::incoming(version, data.packet_id, &data.raw_payload) {
-            Outcome::Keep => {}
-            Outcome::Replace(payload) => {
-                data.raw_payload = payload;
-                let _ = event.set(data);
-            }
-            Outcome::Drop => {
-                data.cancelled = true;
-                let _ = event.set(data);
-            }
-        }
+        let mut data = read_event!(event);
+        let Some(bedrock) = data.player.as_bedrock() else {
+            return;
+        };
+        let Some(version) = enabled_version(bedrock.get_protocol_version()) else {
+            return;
+        };
+        apply_packet!(
+            event,
+            data,
+            shared::incoming(version, data.packet_id, &data.raw_payload)
+        );
     }
 }
 
 impl EventHandler<PlayerLeaveEvent> for Leave {
     async fn handle(&self, _server: Server, event: EventRef<'_, PlayerLeaveEvent>) {
-        let Ok(data) = event.get() else { return };
+        let data = read_event!(event);
         if let Some(bedrock) = data.player.as_bedrock() {
             shared::forget(bedrock.get_connection_id());
         }

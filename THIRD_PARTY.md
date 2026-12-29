@@ -4,7 +4,8 @@
 
 This plugin draws on [GeyserMC/Geyser](https://github.com/GeyserMC/Geyser) for its
 translation approach and version data. The generator in `tools/gen_mappings.py` derives
-the tables in `core/data/` from Geyser's Bedrock block palettes (`block_palette.*.nbt`)
+the tables in `core/data/` from Geyser's Bedrock block palettes (`block_palette.*.nbt`),
+data-driven block definitions (`data_driven_blocks.*.nbt`),
 and runtime item states (`runtime_item_states.*.json`).
 
 The following [license](https://github.com/GeyserMC/Geyser/blob/master/LICENSE) applies

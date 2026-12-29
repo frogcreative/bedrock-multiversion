@@ -79,8 +79,8 @@ mod tests {
             10, 0, // root, empty name
             3, 1, b'a', 10, // int a = zigzag(5)
             9, 1, b'l', 1, 4, 7, 8, // list of byte, count zigzag(2)
-            10, 1, b'c', 0, // empty nested compound
-            0, // end of root
+            10, 1, b'c', 0,  // empty nested compound
+            0,  // end of root
             99, // trailing byte that must stay unread
         ];
         let mut r = Reader::new(&data);

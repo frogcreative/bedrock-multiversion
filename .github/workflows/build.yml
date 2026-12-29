@@ -11,8 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --workspace --all-features
 
   plugin:
     runs-on: ubuntu-latest
@@ -22,10 +26,10 @@ jobs:
         with:
           targets: wasm32-wasip3
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --target wasm32-wasip3 -p bedrock-multiversion
+      - run: cargo build --locked --release --target wasm32-wasip3 -p bedrock-multiversion
       - run: |
           mkdir -p dist
-          cp LICENSE THIRD_PARTY.md dist/
+          cp LICENSE THIRD_PARTY.md README.md CHANGELOG.md dist/
           cp target/wasm32-wasip3/release/bedrock_multiversion.wasm dist/bedrock_multiversion.wasm
       - uses: actions/upload-artifact@v4
         with:

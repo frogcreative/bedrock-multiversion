@@ -10,6 +10,7 @@ pub mod items;
 mod legacy;
 pub mod nbt;
 mod players;
+mod recipes;
 pub mod serverbound;
 mod stacks;
 mod text;
@@ -26,5 +27,6 @@ pub use version::ClientVersion;
 pub enum Action {
     Keep,
     Replace(Vec<u8>),
+    Redirect(i32, Vec<u8>),
     Drop,
 }

@@ -48,7 +48,10 @@ mod tests {
     #[test]
     fn protocol_numbers_round_trip() {
         for version in ClientVersion::ALL {
-            assert_eq!(ClientVersion::from_protocol(version.protocol()), Some(version));
+            assert_eq!(
+                ClientVersion::from_protocol(version.protocol()),
+                Some(version)
+            );
         }
         assert_eq!(ClientVersion::from_protocol(SERVER_PROTOCOL), None);
     }

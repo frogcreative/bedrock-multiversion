@@ -141,7 +141,10 @@ mod tests {
         ]);
         let packet = chunk_packet(&[1, 100, 100000], false, true);
         let action = translate_level_chunk(&packet, false, &remap).unwrap();
-        assert_eq!(action, Action::Replace(chunk_packet(&[1, 7, 100000], false, true)));
+        assert_eq!(
+            action,
+            Action::Replace(chunk_packet(&[1, 7, 100000], false, true))
+        );
     }
 
     #[test]
@@ -156,13 +159,19 @@ mod tests {
     fn untouched_chunks_are_kept() {
         let remap = BlockRemap::from_pairs(&[]);
         let packet = chunk_packet(&[1], false, true);
-        assert_eq!(translate_level_chunk(&packet, false, &remap).unwrap(), Action::Keep);
+        assert_eq!(
+            translate_level_chunk(&packet, false, &remap).unwrap(),
+            Action::Keep
+        );
     }
 
     #[test]
     fn cached_chunks_keep_their_palette() {
         let remap = BlockRemap::from_pairs(&[100, 0, 0, 0, 7, 0, 0, 0]);
         let packet = chunk_packet(&[100], true, true);
-        assert_eq!(translate_level_chunk(&packet, false, &remap).unwrap(), Action::Keep);
+        assert_eq!(
+            translate_level_chunk(&packet, false, &remap).unwrap(),
+            Action::Keep
+        );
     }
 }

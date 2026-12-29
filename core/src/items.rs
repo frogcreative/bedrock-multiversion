@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use crate::blocks::BlockRemap;
-use crate::bytes::{Reader, Result, Writer};
+use crate::bytes::{DecodeError, Reader, Result, Writer};
 use crate::nbt::skip_network_nbt;
 use crate::version::ClientVersion;
 
@@ -73,7 +73,9 @@ pub fn filter_item_registry(payload: &[u8], known: &ItemSet) -> Result<(Vec<u8>,
     let mut out = Writer::with_capacity(kept.len() + 8);
     out.var_u32(kept_count);
     out.bytes(kept.as_slice());
-    out.bytes(r.rest());
+    if r.remaining() != 0 {
+        return Err(DecodeError::Invalid("trailing registry data"));
+    }
     Ok((out.into_vec(), removed))
 }
 
@@ -193,12 +195,13 @@ mod tests {
         ];
         let remap = BlockRemap::from_pairs(&[9, 0, 0, 0, 4, 0, 0, 0]);
         let out = filter_creative_content(&packet, &HashSet::from([11]), &remap).unwrap();
-        assert_eq!(out, [
-            2,
-            1, 1, b'a', 0, 0, 0, 0, 0, 0,
-            2, 1, b'b', 20, 1, 0, 0, 8, 0,
-            1, 7, 20, 1, 0, 0, 8, 0, 1,
-        ]);
+        assert_eq!(
+            out,
+            [
+                2, 1, 1, b'a', 0, 0, 0, 0, 0, 0, 2, 1, b'b', 20, 1, 0, 0, 8, 0, 1, 7, 20, 1, 0, 0,
+                8, 0, 1,
+            ]
+        );
     }
 
     #[test]
@@ -212,7 +215,11 @@ mod tests {
             w.var_i32(item);
             w.u16_le(1);
             w.var_u32(0);
-            w.var_i32(if item == 10 { block } else { i32::from_le_bytes([9, 0, 0, 0]) });
+            w.var_i32(if item == 10 {
+                block
+            } else {
+                i32::from_le_bytes([9, 0, 0, 0])
+            });
             w.var_u32(0);
             w.var_u32(0);
         }

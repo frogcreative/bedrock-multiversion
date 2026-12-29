@@ -11,7 +11,9 @@ pub struct BlockRemap {
 impl BlockRemap {
     pub fn from_pairs(bytes: &[u8]) -> Self {
         let map = bytes
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|pair| {
                 let from = i32::from_le_bytes([pair[0], pair[1], pair[2], pair[3]]);
                 let to = i32::from_le_bytes([pair[4], pair[5], pair[6], pair[7]]);
